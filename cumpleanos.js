@@ -45,34 +45,66 @@ document.addEventListener("DOMContentLoaded", () => {
 
   giftCards.forEach((card, index) => {
     const assignedGift = shuffledGifts[index];
+    const cardInner = card.querySelector(".gift-card-inner");
 
-    card.addEventListener("click", () => {
+    /*
+     * Elimina transformaciones inline de versiones anteriores.
+     * El giro debe quedar controlado únicamente por las clases CSS.
+     */
+    if (cardInner) {
+      cardInner.style.removeProperty("transform");
+    }
+
+    card.classList.remove("is-open", "is-prize");
+    card.removeAttribute("data-opening");
+    card.setAttribute("aria-expanded", "false");
+
+    card.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+
       openGift(card, assignedGift, index);
     });
   });
 });
 
 function openGift(card, gift, index) {
-  if (card.classList.contains("is-open")) {
+  if (
+    card.classList.contains("is-open") ||
+    card.dataset.opening === "true"
+  ) {
     return;
   }
 
+  card.dataset.opening = "true";
+
+  const cardInner = card.querySelector(".gift-card-inner");
   const iconElement = card.querySelector(".gift-message-icon");
   const titleElement = card.querySelector(".gift-message-title");
   const messageElement = card.querySelector(".gift-message-text");
 
-  if (!iconElement || !titleElement || !messageElement) {
+  if (
+    !cardInner ||
+    !iconElement ||
+    !titleElement ||
+    !messageElement
+  ) {
     console.error(
       "La tarjeta no contiene todos los elementos necesarios."
     );
+
+    delete card.dataset.opening;
     return;
   }
 
+  /*
+   * Primero colocamos el contenido en la misma tarjeta
+   * que la persona acaba de presionar.
+   */
   iconElement.textContent = gift.icon;
   titleElement.textContent = gift.title;
   messageElement.textContent = gift.message;
 
-  card.classList.add("is-open");
   card.setAttribute("aria-expanded", "true");
 
   card.setAttribute(
@@ -82,7 +114,35 @@ function openGift(card, gift, index) {
 
   if (gift.isPrize) {
     card.classList.add("is-prize");
-    createConfetti(card);
+  }
+
+  /*
+   * Asegura el estado inicial de la tarjeta antes de aplicar el giro.
+   * La lectura de offsetWidth obliga al navegador a procesar ese estado.
+   */
+  card.classList.remove("is-open");
+  void cardInner.offsetWidth;
+
+  /*
+   * La clase se añade en el mismo clic.
+   * El CSS se encarga de girar únicamente esta tarjeta.
+   */
+  card.classList.add("is-open");
+
+  /*
+   * Liberamos el bloqueo cuando la transición ya comenzó.
+   */
+  window.requestAnimationFrame(() => {
+    delete card.dataset.opening;
+  });
+
+  /*
+   * El confeti se crea después de iniciar el giro para no retrasarlo.
+   */
+  if (gift.isPrize) {
+    window.setTimeout(() => {
+      createConfetti(card);
+    }, 280);
   }
 }
 
